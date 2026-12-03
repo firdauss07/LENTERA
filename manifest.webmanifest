@@ -1,0 +1,21 @@
+{
+  "name": "Peta Zona LENTERA",
+  "short_name": "LENTERA",
+  "description": "Peta zona kering, lembap, jenuh, dan kontur ketinggian dari alat LENTERA.",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#efe9e1",
+  "theme_color": "#5b3a1f",
+  "icons": [
+    {
+      "src": "assets/img/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "assets/img/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

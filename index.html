@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Peta Zona LENTERA</title>
+<meta name="description" content="Peta zona kering, lembap, jenuh, dan kontur ketinggian dari data alat LENTERA, Kelompok 08 Teknik Geofisika ITB.">
+<link rel="icon" href="assets/img/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="assets/img/icon-192.png" sizes="192x192" type="image/png">
+<link rel="apple-touch-icon" href="assets/img/icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#5b3a1f">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&family=Source+Sans+3:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/css/leaflet.css">
+<link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+<header class="band top"><div class="wrap">
+<h1>Peta Zona LENTERA</h1>
+<p>Unggah log dari HP, lalu setiap titik ukur tampil di atas peta asli: zona kering, lembap, dan jenuh, kontur ketinggian, serta interpolasi suhu dan hambatan tanah. Ketuk titik untuk melihat datanya.</p>
+</div></header>
+
+<main class="band" style="padding-top:0"><div class="wrap">
+<div class="grid">
+  <section class="sheet">
+    <div class="maphead">
+      <h2 id="judulPeta" style="margin:0">Zona status tanah</h2>
+      <span class="note" id="infoData"></span>
+    </div>
+    <div id="peta" role="region" aria-label="Peta titik ukur"></div>
+    <div class="seg" style="margin-top:12px" role="group" aria-label="Lapisan interpolasi">
+      <button data-lyr="status" aria-pressed="true">Status</button>
+      <button data-lyr="lembap" aria-pressed="false">Kelembapan</button>
+      <button data-lyr="alt" aria-pressed="false">Ketinggian</button>
+      <button data-lyr="R" aria-pressed="false">Hambatan</button>
+      <button data-lyr="suhu" aria-pressed="false">Suhu</button>
+    </div>
+    <div class="seg" style="margin-top:8px" role="group" aria-label="Peta dasar">
+      <button data-dasar="osm" aria-pressed="true">Jalan (OSM)</button>
+      <button data-dasar="sat" aria-pressed="false">Satelit</button>
+      <button data-dasar="topo" aria-pressed="false">Topografi</button>
+      <button data-dasar="none" aria-pressed="false">Tanpa peta</button>
+    </div>
+    <div class="peringatan" id="tileWarn">Peta dasar tidak bisa dimuat. Periksa koneksi internet, atau pilih peta dasar lain.</div>
+  </section>
+
+  <aside class="side">
+    <section class="sheet">
+      <h2>Masukkan data</h2>
+      <div class="row">
+        <label class="file">Buka file<input type="file" id="file" accept=".csv,.txt,.json,.geojson,text/plain,text/csv,application/json"></label>
+        <button id="contoh">Data contoh</button>
+      </div>
+      <label class="cek" style="margin-top:6px"><input type="checkbox" id="gabung"> Tambahkan ke data yang ada</label>
+      <p class="note" style="margin:4px 0">Bisa: log mentah dari HP (.txt/.csv), CSV, GeoJSON, atau file proyek .lentera.json. Atau tempel isi log:</p>
+      <textarea id="tempel" placeholder="titik,tanggal_utc,jam_utc,lintang,bujur,..."></textarea>
+      <div class="row" style="margin-top:8px"><button class="main" id="proses">Tampilkan</button></div>
+      <label class="f" style="margin-top:10px">Eksplorasi yang ditampilkan<select id="pilihEks"></select></label>
+      <div class="msg" id="msg" role="status"></div>
+    </section>
+
+    <section class="sheet">
+      <h2 id="judulLegenda">Legenda</h2>
+      <div id="legenda" class="legend"></div>
+    </section>
+
+    <section class="sheet">
+      <h2>Ringkasan</h2>
+      <div class="stats" id="stats"></div>
+    </section>
+
+    <section class="sheet">
+      <h2>Pengaturan peta</h2>
+      <div class="set">
+        <label class="f">Batas kering (%)<input type="number" id="bk" value="30" min="0" max="100" step="1" inputmode="decimal"></label>
+        <label class="f">Batas jenuh (%)<input type="number" id="bj" value="70" min="0" max="100" step="1" inputmode="decimal"></label>
+      </div>
+      <label class="f" style="margin-top:10px">Kehalusan interpolasi <output id="oPow"></output><input type="range" id="pow" min="1" max="4" step="0.5" value="2"></label>
+      <label class="f" style="margin-top:6px">Jangkauan dari titik <output id="oJang"></output><input type="range" id="jang" min="0.8" max="3" step="0.1" value="1.5"></label>
+      <label class="f" style="margin-top:6px">Transparansi lapisan <output id="oOp"></output><input type="range" id="op" min="0.2" max="1" step="0.05" value="0.65"></label>
+      <label class="f" style="margin-top:6px">Kelas warna (kecuali Status)<select id="kelas"><option value="0">Gradasi halus</option><option value="10">10 kelas</option><option value="5">5 kelas</option></select></label>
+      <label class="cek" style="margin-top:6px"><input type="checkbox" id="kontur" checked> Garis kontur berlabel</label>
+      <label class="cek"><input type="checkbox" id="nomor" checked> Nomor pada titik</label>
+      <p class="note" style="margin:6px 0 0">Batas otomatis mengikuti pengaturan alat bila tercatat di log.</p>
+    </section>
+
+    <section class="sheet">
+      <h2>Simpan data peta</h2>
+      <div class="ekspor">
+        <button data-ex="proyek">Proyek (.json)</button>
+        <button data-ex="csv">CSV</button>
+        <button data-ex="csvid">CSV Excel (;)</button>
+        <button data-ex="geojson">GeoJSON titik</button>
+        <button data-ex="kml">KML</button>
+        <button data-ex="gpx">GPX</button>
+        <button data-ex="asc">Grid lapisan (.asc)</button>
+        <button data-ex="kontur">Kontur (GeoJSON)</button>
+        <button data-ex="png" style="grid-column:1/3">Gambar peta (PNG)</button>
+      </div>
+      <p class="note" style="margin:8px 0 0">Lihat tabel di bawah untuk software yang bisa membuka tiap file.</p>
+      <button class="bahaya" id="reset" style="width:100%;margin-top:12px">Mulai eksplorasi baru</button>
+    </section>
+  </aside>
+</div>
+
+<section class="sheet" style="margin-top:18px">
+  <div class="maphead"><h2 style="margin:0">Titik ukur</h2><span class="note">Klik judul kolom untuk mengurutkan, klik baris untuk melihat titik di peta.</span></div>
+  <div class="scroll"><table class="stack" id="tabel">
+    <thead><tr>
+      <th data-k="titik">Titik</th><th class="l" data-k="status">Status</th><th data-k="lembap">Lembap (%)</th><th data-k="alt">Tinggi (m dpl)</th>
+      <th data-k="suhu">Suhu (°C)</th><th data-k="teg">V (V)</th><th data-k="arus">I (mA)</th><th data-k="R">R (Ω)</th>
+      <th data-k="hdop">Sat / HDOP</th><th class="l" data-k="waktu">Waktu WIB</th><th class="l" data-k="lat">Koordinat</th>
+    </tr></thead>
+    <tbody></tbody>
+  </table></div>
+</section>
+
+<section class="sheet help" style="margin-top:18px">
+  <h2>Panduan singkat</h2>
+  <h3>Cara membaca peta</h3>
+  <ul style="margin:0;padding-left:20px">
+    <li><b>Lingkaran bernomor</b> adalah titik ukur; warnanya status dari alat. Ketuk untuk melihat semua datanya, tutup dengan tanda ×.</li>
+    <li><b>Warna latar</b> adalah hasil interpolasi IDW di antara titik. Area yang terlalu jauh dari titik dibiarkan kosong agar peta tidak mengarang.</li>
+    <li><b>Garis kontur</b> menghubungkan tempat dengan nilai sama. Pada lapisan Status, kontur menandai batas kering/lembap dan lembap/jenuh.</li>
+    <li><b>Kotak nilai di pojok kiri bawah peta</b> menunjukkan nilai interpolasi di posisi kursor.</li>
+    <li><b>Ketinggian</b> berasal dari GPS (ketelitian sekitar ±5 sampai 15 m). Kontur ketinggian menunjukkan pola naik-turun relatif, bukan elevasi hasil survei geodesi.</li>
+  </ul>
+  <h3>Format file dan software yang bisa membukanya</h3>
+  <div class="scroll"><table>
+    <thead><tr><th>File</th><th>Isi</th><th>Bisa dibuka di</th></tr></thead>
+    <tbody>
+      <tr><td>Proyek (.lentera.json)</td><td>Semua titik + pengaturan peta</td><td>Web ini (buka lagi persis seperti sekarang)</td></tr>
+      <tr><td>CSV</td><td>Tabel semua titik, pemisah koma, desimal titik</td><td>Google Sheets, Excel (Data &gt; From Text/CSV), QGIS (Delimited Text: X = bujur, Y = lintang, EPSG:4326), Surfer, Google My Maps, Python/pandas</td></tr>
+      <tr><td>CSV Excel (;)</td><td>Tabel yang sama, pemisah titik koma, desimal koma</td><td>Excel dengan pengaturan bahasa Indonesia (langsung klik dua kali)</td></tr>
+      <tr><td>GeoJSON titik</td><td>Titik + seluruh atribut, koordinat 3D</td><td>QGIS, ArcGIS Pro, geojson.io, Google Earth Engine, Python/geopandas</td></tr>
+      <tr><td>KML</td><td>Titik berwarna sesuai status + atribut</td><td>Google Earth, Google My Maps, ArcGIS</td></tr>
+      <tr><td>GPX</td><td>Waypoint dengan ketinggian dan waktu</td><td>Aplikasi GPS: OsmAnd, Locus Map, Garmin BaseCamp, GPS Visualizer</td></tr>
+      <tr><td>Grid lapisan (.asc)</td><td>Raster hasil interpolasi lapisan aktif (Esri ASCII Grid, EPSG:4326, NODATA −9999)</td><td>QGIS, ArcGIS, Surfer, Global Mapper</td></tr>
+      <tr><td>Kontur (GeoJSON)</td><td>Garis kontur lapisan aktif dengan nilai</td><td>QGIS, ArcGIS Pro, geojson.io</td></tr>
+      <tr><td>Gambar (PNG)</td><td>Peta zona + titik + legenda, tanpa peta dasar</td><td>Laporan, presentasi</td></tr>
+    </tbody>
+  </table></div>
+</section>
+</div></main>
+<footer class="band" style="padding-top:0"><div class="wrap">LENTERA (Lembap, Temperatur, dan Rekomendasi Area) · Kelompok 08 Teknik Geofisika ITB · 2026 · Peta dasar: © kontributor OpenStreetMap, Esri, OpenTopoMap</div></footer>
+
+<div class="modal" id="mReset" role="dialog" aria-modal="true" aria-labelledby="mResetJ">
+  <div class="kotak">
+    <button class="tutup" data-tutup aria-label="Tutup">×</button>
+    <h2 id="mResetJ">Mulai eksplorasi baru?</h2>
+    <p>Semua <b id="mResetN">0</b> titik yang tampil sekarang akan dihapus dari web ini. Simpan dulu datanya supaya tidak hilang:</p>
+    <div class="ekspor">
+      <button data-ex="proyek">Simpan proyek (.json)</button>
+      <button data-ex="csv">Simpan CSV</button>
+      <button data-ex="geojson">Simpan GeoJSON</button>
+      <button data-ex="png">Simpan gambar PNG</button>
+    </div>
+    <label class="cek" style="margin-top:12px"><input type="checkbox" id="sudahSimpan"> Saya sudah menyimpan data peta ini</label>
+    <p class="note" style="margin:4px 0 12px">Memori alat tidak ikut terhapus. Di alat, tahan tombol 8 detik untuk memulai eksplorasi baru.</p>
+    <div class="row"><button data-tutup>Batal</button><button class="bahaya isi" id="yaReset" disabled>Hapus dan mulai baru</button></div>
+  </div>
+</div>
+
+<div class="modal" id="mSalin" role="dialog" aria-modal="true" aria-labelledby="mSalinJ">
+  <div class="kotak">
+    <button class="tutup" data-tutup aria-label="Tutup">×</button>
+    <h2 id="mSalinJ">Salin isi file</h2>
+    <p class="note" id="mSalinInfo"></p>
+    <textarea id="mSalinTeks" style="min-height:220px" readonly></textarea>
+    <div class="row" style="margin-top:8px"><button class="main" id="mSalinBtn">Salin ke clipboard</button></div>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status"><span id="toastTeks"></span><button id="toastBtn">Salin isi</button></div>
+
+<script src="assets/js/leaflet.js"></script>
+<script src="assets/js/app.js"></script>
+</body>
+</html>
